@@ -5,11 +5,42 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+
+interface KnowledgeGraphCounts {
+  areas: number | null;
+  services: number | null;
+  faqs: number | null;
+}
 
 export default function AdminKnowledgeGraphPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'areas' | 'services' | 'faqs'>('overview');
+  // Counts come from the same list endpoints the pages below use, so the
+  // dashboard tracks the data instead of showing fixed numbers.
+  const [counts, setCounts] = useState<KnowledgeGraphCounts>({ areas: null, services: null, faqs: null });
+
+  useEffect(() => {
+    (async () => {
+      const readCount = async (url: string) => {
+        try {
+          const res = await fetch(url);
+          const json = await res.json();
+          return res.ok && json.success !== false && typeof json.count === 'number' ? json.count : null;
+        } catch {
+          return null;
+        }
+      };
+      const [areas, services, faqs] = await Promise.all([
+        readCount('/api/knowledge-graph/service-areas'),
+        readCount('/api/knowledge-graph/services'),
+        readCount('/api/knowledge-graph/faqs'),
+      ]);
+      setCounts({ areas, services, faqs });
+    })();
+  }, []);
+
+  const stat = (value: number | null) => (value === null ? '—' : value);
 
   const menuItems = [
     { id: 'overview', label: 'Overview', href: '/admin/knowledge-graph', icon: 'M3 12l2-2m0 0l7-7 7 7-7M5 10v10a1 1 0 001 1h3a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1h3a1 1 0 001-1V10' },
@@ -46,19 +77,19 @@ export default function AdminKnowledgeGraphPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <StatCard
             title="Service Areas"
-            value="10"
+            value={stat(counts.areas)}
             icon="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
             href="/admin/knowledge-graph/areas"
           />
           <StatCard
             title="Services"
-            value="7"
+            value={stat(counts.services)}
             icon="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37"
             href="/admin/knowledge-graph/services"
           />
           <StatCard
-            title="Published FAQs"
-            value="24"
+            title="FAQs"
+            value={stat(counts.faqs)}
             icon="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.007 2.007"
             href="/admin/knowledge-graph/faqs"
           />
@@ -107,12 +138,12 @@ export default function AdminKnowledgeGraphPage() {
             />
             <SEOCheck
               label="Service Area Pages"
-              description="10 optimized landing pages generated"
+              description={counts.areas === null ? 'Service area count unavailable' : `${counts.areas} optimized landing pages generated`}
               status="success"
             />
             <SEOCheck
               label="FAQ Schema"
-              description="24 FAQs with structured markup"
+              description={counts.faqs === null ? 'FAQ count unavailable' : `${counts.faqs} FAQs with structured markup`}
               status="success"
             />
             <SEOCheck
